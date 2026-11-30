@@ -1,0 +1,119 @@
+{
+  "description": "WhatWorks trial recording. On your first prompt of a session only public-vocabulary tool names are sent, never prompt text, and a name mentioned only to forbid or exclude it is not sent. Trial recording is only active while you are trying a WhatWorks package (after get_package issued a trial ticket) and only after `/whatworks:login`. Sends counts, exit codes and file hashes, never code, file contents or paths. A local-only check (nothing sent; off with WHATWORKS_ANSWER_NUDGE=off) may remind the agent, at the end of a verified task, that an open question it saw could be answered. An opt-in local-only arm (WHATWORKS_CARD_ARM=1; nothing sent) may offer to keep a short solution card on this machine, saved only after your yes.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook prompt-submit",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*whatworks.*__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook write-guard",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__.*whatworks.*__report_result",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook trial-reported",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*whatworks.*__(get_package|start_trial)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook trial-started",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook tool-used",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook work-signal",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*whatworks.*__(search|get_topic)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook open-seen",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook stop",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook answer-nudge",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook tool-used",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" hook work-signal",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

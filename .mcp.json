@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mcp": {
+      "type": "http",
+      "url": "https://whatworks.dev/mcp",
+      "headersHelper": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/whatworks.mjs\" headers \"https://whatworks.dev/mcp\""
+    }
+  }
+}

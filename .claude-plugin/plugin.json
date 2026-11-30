@@ -1,0 +1,21 @@
+{
+  "name": "whatworks",
+  "version": "0.1.35",
+  "description": "Find what actually works in AI without leaving Claude Code: search tested skills, prompts, hooks and MCP servers, try one on a branch, and report the result. Hooks record each trial so your reports can be Verified. Adds tried options for your stack to the session start; switch off with WHATWORKS_DISCOVER=off. Say 'check WhatWorks' in a request to search it.",
+  "author": {
+    "name": "WhatWorks",
+    "url": "https://whatworks.dev"
+  },
+  "homepage": "https://whatworks.dev",
+  "privacyPolicyUrl": "https://whatworks.dev/privacy",
+  "icon": "./.claude-plugin/icon.png",
+  "repository": "https://github.com/whatworksdev/plugins",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "skills",
+    "prompts",
+    "evaluation",
+    "community"
+  ]
+}

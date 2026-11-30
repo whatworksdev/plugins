@@ -1,0 +1,19 @@
+{
+  "name": "whatworks",
+  "owner": {
+    "name": "WhatWorks",
+    "url": "https://whatworks.dev"
+  },
+  "metadata": {
+    "description": "WhatWorks plugins: find, try and report what actually works in AI."
+  },
+  "plugins": [
+    {
+      "name": "whatworks",
+      "source": "./",
+      "description": "Find, try and report what actually works in AI, from Claude Code.",
+      "version": "0.1.35",
+      "homepage": "https://whatworks.dev"
+    }
+  ]
+}
