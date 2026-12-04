@@ -12,7 +12,7 @@
       "name": "whatworks",
       "source": "./",
       "description": "Find, try and report what actually works in AI, from Claude Code.",
-      "version": "0.1.35",
+      "version": "0.1.36",
       "homepage": "https://whatworks.dev"
     }
   ]

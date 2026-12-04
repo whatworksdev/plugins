@@ -2832,8 +2832,10 @@ function protocolIdField(key, value) {
     const bytes = Buffer.from(body, "base64url");
     if (bytes.toString("base64url") !== body) return false;
     const t = JSON.parse(bytes.toString("utf8"));
+    // A draft carries user text in base64url. Its wire shape alone must never
+    // exempt encoded secrets; signature verification still belongs to the server.
     return t?.v === 1 && typeof t.u === "string" && ["comment", "post", "request", "report_result"].includes(t.k) &&
-      t.f !== null && typeof t.f === "object" && !Array.isArray(t.f) && Number.isFinite(t.iat) && Number.isFinite(t.exp);
+      t.f !== null && typeof t.f === "object" && !Array.isArray(t.f) && Number.isFinite(t.iat) && Number.isFinite(t.exp) && !secretInInput(t);
   } catch { return false; }
 }
 function passwordUrl(value) {
