@@ -2812,12 +2812,25 @@ const QUERY_SECRET_PATTERNS = [
   /\bBearer\s+[^\s"'<>]+/i,
   /(?:\/(?:Users|home)\/[^\s/]+|\/root(?:\/|\b)|[A-Za-z]:[\\/]Users[\\/][^\s\\/]+)/i,
 ];
-// Opaque protocol ids are checked by field name and wire format, never by tool name.
-// Only these two heuristic rules are skipped; strict secret/path rules still run.
+// Protocol ids may skip both heuristics by field name and wire format, never tool name.
+// Slugs may skip only the base64 rule; strict secret/path rules always run.
 const OPAQUE_SECRET_PATTERNS = [
   /\b[a-f0-9]{32,}\b/i,
   /(?<![\w/-])(?=[A-Za-z0-9+/_-]{40,}={0,2}(?![\w/+-]))[A-Za-z0-9+/_-]{40,}={0,2}/,
 ];
+function slugField(key, value, subjectEntry = false) {
+  // Slug inputs from mcp/server.ts (including subjects array entries and draft fields).
+  // This exempts only the long base64 heuristic, never hex or a strict secret rule.
+  if (!(subjectEntry || ["topic", "package", "answer_question", "thread", "about", "question"].includes(key)) ||
+      value.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(value)) return false;
+  const parts = value.split("-");
+  // Require two word-like anchors: vowels, bounded length and consonant runs.
+  // Short acronyms and one numeric run per version/model segment remain possible;
+  // alternating random alphanumeric chunks and long opaque segments do not.
+  const word = (part) => /^[a-z]{3,30}$/.test(part) && /[aeiouy]/.test(part) && !/[b-df-hj-np-tv-xz]{6}/.test(part);
+  return parts.filter(word).length >= 2 && parts.every((part) => part.length <= 30 &&
+    (/^[a-z]{1,8}$/.test(part) || word(part) || /^[a-z]{0,16}[0-9]{1,8}[a-z]{0,16}$/.test(part)));
+}
 function protocolIdField(key, value) {
   if (key === "search_id") {
     const m = /^([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{3,51})\.([A-Za-z0-9_-]{22})$/.exec(value);
@@ -2865,7 +2878,7 @@ function jwtSecret(value) {
   }
   return false;
 }
-function secretInField(value, protocolId = false) {
+function secretInField(value, protocolId = false, slug = false) {
   // The whole field is scanned (every rule is linear); a secret in the middle of a long field must not pass.
   const chunks = [value];
   for (const chunk of chunks) {
@@ -2884,7 +2897,7 @@ function secretInField(value, protocolId = false) {
         // JWT and password URL rules use linear walkers instead of their server regexes.
         if (STRICT_SECRET_PATTERNS.some(([re, label]) => label !== "a JWT" && label !== "a URL with a password" && re.test(text)) ||
             QUERY_SECRET_PATTERNS.some((re) => re.test(text)) ||
-            (!protocolId && OPAQUE_SECRET_PATTERNS.some((re) => re.test(text))) || jwtSecret(text) || passwordUrl(text)) return true;
+            (!protocolId && OPAQUE_SECRET_PATTERNS.some((re, i) => !(slug && i === 1) && re.test(text))) || jwtSecret(text) || passwordUrl(text)) return true;
       }
     }
   }
@@ -2895,18 +2908,19 @@ function secretInInput(value) {
   const stack = [[value, "", 0]];
   let nodes = 0;
   while (stack.length) {
-    const [item, key, depth] = stack.pop();
+    const [item, key, depth, subjectEntry = false] = stack.pop();
     if (++nodes > 20000 || depth > 200) return true;
     if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
       const text = String(item);
       // Preserve JSON-style credential assignments without serializing the whole input.
       const protocolId = typeof item === "string" && protocolIdField(key, item);
-      if (secretInField(text, protocolId) || secretInField(`${key.slice(0, SECRET_SCAN_HEAD)}=${text.slice(0, SECRET_SCAN_HEAD)}`, protocolId)) return true;
+      const slug = typeof item === "string" && slugField(key, item, subjectEntry);
+      if (secretInField(text, protocolId, slug) || secretInField(`${key.slice(0, SECRET_SCAN_HEAD)}=${text.slice(0, SECRET_SCAN_HEAD)}`, protocolId, slug)) return true;
     } else if (item && typeof item === "object") {
       // Field names are scanned in full, whatever the value is (null and objects included).
       for (const [k, child] of Object.entries(item)) {
         if (secretInField(k)) return true;
-        stack.push([child, k, depth + 1]);
+        stack.push([child, k, depth + 1, Array.isArray(item) && key === "subjects"]);
       }
     }
   }
