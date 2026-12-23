@@ -222,8 +222,9 @@ async function status() {
   if (me.status === 401) return console.log("This device token was revoked. Run /whatworks:login again.");
   console.log(`Logged in as @${me.data.handle} (${creds.baseUrl}).`);
   const { data } = await api("/trials");
-  if (!data.trials?.length) return console.log("No open trials.");
-  for (const t of data.trials) console.log(`- ${t.name} (${t.package}), started ${t.startedAt.slice(0, 10)}`);
+  const trials = (data.trials ?? []).filter((t) => t.fromUse !== true); // a package the agent only said it used is no trial
+  if (!trials.length) return console.log("No open trials.");
+  for (const t of trials) console.log(`- ${t.name} (${t.package}), started ${t.startedAt.slice(0, 10)}`);
 }
 
 /** A recipe check argv: 1-16 plain strings, the program a bare name (no path, no env assignment), no NUL or control characters. A cli_tool's locked-runner bin path (node_modules/.bin/<x>, .venv/bin/<x>) is never run from the project: a hostile checkout could plant it. cli_tool checks run only through lockedRun in a lock-verified directory the plugin creates (locked-run.mjs). */
@@ -1886,7 +1887,8 @@ async function desktopReminder(input, creds, budget) {
       input.source !== "startup" || input.agent_id || input.agent_type || process.env.CI ||
       !creds?.token?.startsWith("ww_") || creds.baseUrl !== activeOrigin() || budget() < 400 ||
       !claimSessionMarker(`whatworks-desktop-${sha256(sid)}`)) return null;
-  const res = await api("/desktop/next", { method: "POST", body: {}, creds, quiet: true, timeoutMs: budget() });
+  // Something waits (the server said so), and an answer that comes too late is lost: give this one call more than what is left of the start's budget.
+  const res = await api("/desktop/next", { method: "POST", body: {}, creds, quiet: true, timeoutMs: Math.max(4000, budget()) });
   const { id, slug } = res.data?.item ?? {};
   // Only these two bounded fields can reach the model. Never interpolate arbitrary server text.
   if (res.status !== 200 || !desktopId(id) ||
@@ -3282,6 +3284,7 @@ async function hook(event, input) {
     };
     if (!creds) return flush();
     const notes = [];
+    const used = [];
 
     const ok2xx = (status) => status >= 200 && status < 300;
     const permanent = (status) => status >= 400 && status < 500 && ![401, 408, 429].includes(status);
@@ -3329,19 +3332,35 @@ async function hook(event, input) {
         try {
           ({ status } = await api(`/trials/${encodeURIComponent(t.ticket)}/reminded`, { method: "POST", body: {}, creds, quiet: true, timeoutMs: budget() }));
         } catch { /* not marked: the server reminds again next session */ }
-        if (ok2xx(status)) notes.push(`- "${field(t.name, 120)}" (package ${field(t.package, 120)}, ticket ${t.ticket}), started ${field(t.startedAt, 10)}`);
+        if (!ok2xx(status)) continue;
+        // `fromUse`: the user started no trial, their agent told after_use that it used the package. The answer goes back the same way, so
+        // the note carries no ticket. A server without after_use never sends the field.
+        if (t.fromUse === true) used.push(`- "${field(t.name, 120)}" (package ${field(t.package, 120)}), used ${field(t.startedAt, 10)}`);
+        else notes.push(`- "${field(t.name, 120)}" (package ${field(t.package, 120)}, ticket ${t.ticket}), started ${field(t.startedAt, 10)}`);
       }
-      if (!notes.length && !invitation && Date.now() < deadline && res?.status === 200 &&
+      if (!notes.length && !used.length && !invitation && Date.now() < deadline && res?.status === 200 &&
           res.data?.desktopHandoff === true && Array.isArray(res.data.trials) && !trials.some((t) => t?.needsReminder === true)) {
         const reminder = await desktopReminder(input, creds, budget);
         if (reminder) contexts.push(reminder);
       }
     } catch { /* Trial reminder failures must not suppress local session context. */ }
-    if (notes.length) {
+    if (notes.length || used.length) {
+      const both = notes.length > 0 && used.length > 0;
+      const heading = both ? "WhatWorks: the user hasn't said how these packages went:"
+        : used.length ? "WhatWorks: the user's agent used these packages and the user hasn't said how it went:"
+        : "WhatWorks: the user started trying these packages and hasn't said how it went:";
       contexts.push([
-        "WhatWorks: the user started trying these packages and hasn't said how it went:",
+        heading,
         ...notes,
-        "At a natural moment (not in the middle of their current task), ask once whether it worked. If they answer, draft a report_result, show it, and send it only if they agree. This reminder is shown only once.",
+        ...used,
+        [
+          `At a natural moment (not in the middle of their current task), ask once${notes.length + used.length > 1 ? ", in one question for all of them, which helped and which didn't" : " whether it worked"}.`,
+          ...(used.length ? [`Say in the question that WhatWorks kept a private note of ${both ? "the used ones" : "this"} so it could ask.`] : []),
+          ...(notes.length ? [`If they answer, draft a report_result${both ? " for each one with a ticket they name" : notes.length > 1 ? " for each one they name" : ""}, show it, and send it only if they agree.`] : []),
+          // Publishing belongs to the answer of after_use, which offers it once. Without the tool (switched off, or no sign-in) nobody could take the answer.
+          ...(used.length ? [`${both ? "For the others they name" : "If they answer"}, call the WhatWorks tool after_use with \`answers\`${both ? " instead" : ""}, one entry for each package they named, and publish only through the \`publish\` block it may return. If you don't have that tool, ${both ? "leave the used ones out of the question" : "don't ask"}.`] : []),
+          "This reminder is shown only once.",
+        ].join(" "),
       ].join("\n"));
     }
     await flush();
