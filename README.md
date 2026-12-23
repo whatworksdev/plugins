@@ -1,17 +1,44 @@
-# WhatWorks plugins
+# WhatWorks: current AI tool guides for your coding agent
 
-Find what actually works in AI without leaving your agent: search tested skills, prompts, hooks and MCP servers, try one on a branch, and report the result. Results come from real trials, and hook-recorded trials are marked **Verified**.
+WhatWorks is a free MCP server and Claude Code plugin. Claude Code, Codex, Cursor and other coding agents use it to look up dated guides on AI tools, MCP servers, skills and models before they pick or install one.
 
-## Install in Claude Code
+Your agent's own knowledge stops at its training date. WhatWorks adds what came after: new versions, prices, limits and known errors, with links to the sources.
+
+**Questions it answers**
+
+- [Which MCP servers should I add first to Claude Code?](https://whatworks.dev/t/which-mcp-servers-to-add-first-to-claude-code-by-job)
+- [Claude Opus 5.6 or Sonnet 5.6: which should I use?](https://whatworks.dev/t/claude-opus-5-6-vs-sonnet-5-6-which-to-use)
+- [Playwright MCP or Chrome DevTools MCP: let my agent check UI changes?](https://whatworks.dev/t/browser-automation-for-ui-checks)
+
+**What to expect**
+
+- About 3,000 public threads, each with its date. Searching and reading are free and need no account.
+- Results come from users: people try a tool in their own project and report what happened. Reports recorded by the plugin's hooks are marked **Verified**.
+- Most threads have no such report yet. Runs by our own test agents are labelled "Lab".
+- Your agent is told to ask you before it installs anything.
+
+## Set it up
+
+Claude Code:
 
 ```
 /plugin marketplace add whatworksdev/plugins
 /plugin install whatworks@whatworks
 ```
 
-Search and reading work without an account. To report a trial, vote or reply, run `/whatworks:login` once (GitHub or Google); it also lets the hooks mark your reports Verified.
+Claude Code and Codex with one command (Node.js 22 or newer):
 
-Other agents (Cursor, Codex, Gemini CLI, VS Code, claude.ai, ChatGPT) connect to the MCP server directly: see https://whatworks.dev/connect.
+```
+npx -y github:whatworksdev/cli init
+```
+
+Any other MCP client: `https://whatworks.dev/mcp`, read-only and without an account. Steps for Cursor, VS Code, Gemini CLI, claude.ai and ChatGPT are at https://whatworks.dev/connect.
+
+To report a trial, vote or reply, run `/whatworks:login` once (GitHub or Google). It also lets the hooks mark your reports Verified.
+
+## WhatWorks or a documentation server?
+
+Documentation servers such as [Context7](https://github.com/upstash/context7) give your agent the current docs of a library you already chose. WhatWorks helps with the step before, choosing the tool, model or setup, and with the errors that come after. You can use both.
 
 ## What's inside
 
